@@ -1,0 +1,9 @@
+# Files that must NOT enter the build context (and so the public web root)
+.git
+.gitignore
+.idea
+.github
+.dockerignore
+Dockerfile
+docker-compose.yml
+*.md
