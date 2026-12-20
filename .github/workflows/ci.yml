@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # docker-compose.yml joins the shared network "web" (external), so it must exist.
+      - name: Create the shared network
+        run: docker network create web
+
+      # Build the image and start it with the real compose file.
+      # --wait: wait until the healthcheck in docker-compose.yml says "healthy".
+      - name: Build and start
+        run: docker compose up -d --build --wait
+
+      - name: Smoke test
+        run: |
+          check() {
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8080$1")
+            echo "$1 -> $code (expected $2)"
+            [ "$code" = "$2" ]
+          }
+          check /                  200
+          check /style.css         200
+          check /profile-photo.jpg 200
+          # .dockerignore must keep these out of the image.
+          check /.git/config       404
+          check /Dockerfile        404
+          curl -s http://127.0.0.1:8080/ | grep -q "<title>Nart Ramadan Kataz"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop
+        if: always()
+        run: docker compose down
